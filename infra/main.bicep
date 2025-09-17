@@ -10,6 +10,7 @@ param environmentName string
 param location string
 
 param appServicePlanName string = '' // Set in main.parameters.json
+param appServicePlanNameResourceGroup string = '' // Set in main.parameters.json
 param backendServiceName string = '' // Set in main.parameters.json
 param resourceGroupName string = '' // Set in main.parameters.json
 
@@ -127,7 +128,7 @@ param documentIntelligenceResourceGroupName string = '' // Set in main.parameter
 // Limited regions for new version:
 // https://learn.microsoft.com/azure/ai-services/document-intelligence/concept-layout
 @description('Location for the Document Intelligence resource group')
-@allowed(['eastus', 'westus2', 'westeurope'])
+@allowed(['eastus', 'westus2', 'westeurope','australiaeast','japaneast','southeastasia'])
 @metadata({
   azd: {
     type: 'location'
@@ -323,6 +324,12 @@ resource resourceGroup 'Microsoft.Resources/resourceGroups@2024-11-01' = {
   tags: tags
 }
 
+resource appServicePlanResourceGroup 'Microsoft.Resources/resourceGroups@2024-11-01' = {
+  name: !empty(appServicePlanNameResourceGroup) ? appServicePlanNameResourceGroup : resourceGroup.name
+  location: location
+  tags: tags
+}
+
 resource openAiResourceGroup 'Microsoft.Resources/resourceGroups@2024-11-01' existing = if (!empty(openAiResourceGroupName)) {
   name: !empty(openAiResourceGroupName) ? openAiResourceGroupName : resourceGroup.name
 }
@@ -387,7 +394,7 @@ module applicationInsightsDashboard 'backend-dashboard.bicep' = if (useApplicati
 // Create an App Service Plan to group applications under the same payment plan and SKU
 module appServicePlan 'core/host/appserviceplan.bicep' = if (deploymentTarget == 'appservice') {
   name: 'appserviceplan'
-  scope: resourceGroup
+  scope: appServicePlanResourceGroup
   params: {
     name: !empty(appServicePlanName) ? appServicePlanName : '${abbrs.webServerFarms}${resourceToken}'
     location: location
@@ -699,7 +706,7 @@ module documentIntelligence 'br/public:avm/res/cognitive-services/account:0.7.2'
       defaultAction: 'Allow'
     }
     location: documentIntelligenceResourceGroupLocation
-    disableLocalAuth: true
+    disableLocalAuth: false
     tags: tags
     sku: documentIntelligenceSkuName
   }
